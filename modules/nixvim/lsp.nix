@@ -138,6 +138,7 @@
       tailwindcss.enable = true;
       oxlint.enable = true;
       oxfmt.enable = true;
+      hls.enable = true;
     };
 
     keymaps = [
