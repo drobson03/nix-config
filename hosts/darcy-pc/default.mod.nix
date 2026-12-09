@@ -38,6 +38,7 @@ in {
 
         {
           home-manager.sharedModules = with inputs.self.homeModules; [
+            anomaly-hex
             vim-mode
 
             ({pkgs, ...}: {

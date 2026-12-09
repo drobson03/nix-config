@@ -35,6 +35,11 @@
       url = "github:microvm-nix/microvm.nix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    anomaly-hex = {
+      url = "github:anomalyco/hex/v3.7.0";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.home-manager.follows = "home-manager";
+    };
     prismix = {
       url = "git+https://codeberg.org/OliMoli/prismix?ref=refs/tags/v0.1.0";
       inputs.nixpkgs.follows = "nixpkgs";
