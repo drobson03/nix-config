@@ -24,6 +24,7 @@
   # Volumes live under /var/lib/microvms on the SSD root, not the tank pool.
   stateDir = "${config.microvm.stateDir}/${name}";
   storeOverlayImage = "nix-store-overlay.img";
+  tmpImage = "tmp.img";
 
   privateRanges = [
     "10.0.0.0/8"
@@ -62,7 +63,7 @@ in {
       specialArgs = {inherit inputs;};
       config = import ./t3code-guest.nix {
         inherit (config.networking) domain;
-        inherit admins guestAddress guestAddress6 hostAddress hostAddress6 port storeOverlayImage tap;
+        inherit admins guestAddress guestAddress6 hostAddress hostAddress6 port storeOverlayImage tap tmpImage;
       };
     };
 
@@ -109,9 +110,10 @@ in {
     nix.settings.auto-optimise-store = true;
 
     # The Nix database forgets overlay paths across boots, so recreate the
-    # writable store overlay every start.
+    # writable store overlay every start. Recreating /tmp's image too empties
+    # it and hands its blocks back to the host's sparse file.
     systemd.services."microvm@${name}".serviceConfig.ExecStartPre = [
-      "${pkgs.coreutils}/bin/rm -f ${stateDir}/${storeOverlayImage}"
+      "${pkgs.coreutils}/bin/rm -f ${stateDir}/${storeOverlayImage} ${stateDir}/${tmpImage}"
     ];
 
     networking.networkmanager.unmanaged = ["interface-name:${tap}"];

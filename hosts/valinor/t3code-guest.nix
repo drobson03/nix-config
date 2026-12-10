@@ -8,6 +8,7 @@
   port,
   storeOverlayImage,
   tap,
+  tmpImage,
 }: {
   config,
   inputs,
@@ -50,6 +51,13 @@ in {
         image = storeOverlayImage;
         mountPoint = config.microvm.writableStoreOverlay;
         size = 64 * 1024;
+      }
+      {
+        # Root is a ~6 GiB tmpfs, so /tmp gets a disk of its own. The host
+        # recreates it every start, which also wipes it.
+        image = tmpImage;
+        mountPoint = "/tmp";
+        size = 32 * 1024;
       }
       {
         image = "var.img";
