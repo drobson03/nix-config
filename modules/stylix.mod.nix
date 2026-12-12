@@ -1,9 +1,8 @@
-{inputs, ...}: {
-  flake.nixosModules.stylix = {pkgs, ...}: {
-    imports = [
-      inputs.stylix.nixosModules.stylix
-    ];
-
+{inputs, ...}: let
+  # The theme, shared by NixOS hosts (which pass it on to their home-manager
+  # users) and standalone home-manager configurations, which have no NixOS
+  # stylix to inherit from. The option names are the same on both sides.
+  theme = {pkgs, ...}: {
     stylix.enable = true;
     stylix.image = ./wallpapers/gold.png;
     stylix.polarity = "dark";
@@ -28,5 +27,22 @@
       emoji.name = "Noto Color Emoji";
       emoji.package = pkgs.noto-fonts-color-emoji;
     };
+  };
+in {
+  flake.nixosModules.stylix = {
+    imports = [
+      inputs.stylix.nixosModules.stylix
+      theme
+    ];
+  };
+
+  # Only for standalone home-manager. Under NixOS, home-manager users get
+  # stylix from the system module instead; importing this there as well would
+  # define the theme twice.
+  flake.homeModules.stylix = {
+    imports = [
+      inputs.stylix.homeModules.stylix
+      theme
+    ];
   };
 }
