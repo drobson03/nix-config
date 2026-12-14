@@ -5,7 +5,6 @@
   ...
 }: let
   cfg = config.hosts.valinor.moria;
-  admins = (import ../../keys.nix).drobson03;
 
   name = "moria";
   tap = "vm-${name}";
@@ -62,7 +61,7 @@ in {
       specialArgs = {inherit inputs;};
       config = import ./t3code-guest.nix {
         inherit (config.networking) domain;
-        inherit admins guestAddress guestAddress6 hostAddress hostAddress6 port storeOverlayImage tap;
+        inherit guestAddress guestAddress6 hostAddress hostAddress6 storeOverlayImage tap;
       };
     };
 
