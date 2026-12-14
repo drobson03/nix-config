@@ -1,19 +1,23 @@
-# erebor: moria's T3 Code box as a Proxmox VE LXC container.
+# erebor: moria's T3 Code box as a Proxmox VE virtual machine. Like moria it
+# runs its own kernel, so agent code has to escape KVM to reach the host.
 #
-# Build the template, then copy it to the Proxmox host's template storage:
-#   nix build .#nixosConfigurations.erebor.config.system.build.tarball
-#   scp result/tarball/*.tar.xz root@pve:/var/lib/vz/template/cache/erebor.tar.xz
+# Build the image (a vzdump backup), copy it to the Proxmox host and restore it
+# as a new VM, choosing the storage for its disk:
+#   nix build .#nixosConfigurations.erebor.config.system.build.VMA
+#   scp result/*.vma.zst root@pve:/var/lib/vz/dump/
+#   qmrestore /var/lib/vz/dump/vzdump-qemu-erebor.vma.zst <vmid> --unique --storage local-lvm
 #
-# Create it unprivileged, with nesting (systemd in NixOS needs it) and the
-# Tailscale TUN device:
-#   pct create <vmid> local:vztmpl/erebor.tar.xz \
-#     --ostype nixos --unprivileged 1 --features nesting=1 \
-#     --hostname erebor --cores 4 --memory 12288 --swap 0 \
-#     --rootfs local-lvm:256 --net0 name=eth0,bridge=vmbr0,ip=dhcp,ip6=auto \
-#     --dev0 /dev/net/tun --onboot 1
+# The disk is only as large as the system; grow it and the root filesystem
+# follows on the next boot:
+#   qm disk resize <vmid> virtio0 256G
 #
-# Later changes deploy over SSH instead of a new template:
+# Proxmox's firewall on the VM's NIC is the egress filter the guest cannot
+# change: enable it for the VM with an outbound policy of ACCEPT, and add OUT
+# rules dropping the LAN and the Proxmox host.
+#
+# Later changes deploy over SSH instead of a new image:
 #   nixos-rebuild switch --flake .#erebor --target-host root@erebor
+
 {inputs, ...}: let
   hostname = "erebor";
   system = "x86_64-linux";
@@ -46,7 +50,8 @@ in {
       ++ cfg.sitePrefixes6;
   in {
     imports = [
-      "${modulesPath}/virtualisation/proxmox-lxc.nix"
+      "${modulesPath}/virtualisation/proxmox-image.nix"
+      "${modulesPath}/profiles/qemu-guest.nix"
       # moria takes valinor's pkgs; erebor needs its own unfree allowances.
       inputs.self.nixosModules.nix
       inputs.self.nixosModules.nixvim
@@ -64,10 +69,33 @@ in {
     };
 
     config = {
-      # Proxmox writes /etc/systemd/network/eth0.network from the CT's network
-      # settings; only the hostname is fixed here.
-      proxmoxLXC.manageHostName = true;
+      proxmox = {
+        filenameSuffix = hostname;
+        # Static config rather than cloud-init: the network is plain DHCP and
+        # SLAAC, and keys and hostname come from this flake.
+        cloudInit.enable = false;
+        qemuConf = {
+          name = hostname;
+          cores = 4;
+          memory = 12 * 1024;
+        };
+        qemuExtraConf = {
+          cpu = "host";
+          onboot = 1;
+          # No ballooning: builds want all of the memory when they run.
+          balloon = 0;
+        };
+      };
+
       networking.hostName = hostname;
+      networking.useNetworkd = true;
+      systemd.network.networks."10-uplink" = {
+        matchConfig.Type = "ether";
+        networkConfig = {
+          DHCP = "yes";
+          IPv6AcceptRA = true;
+        };
+      };
 
       # Resolve through resolved's stub on loopback, so the user's own DNS
       # queries don't need the LAN resolver the egress filter blocks.
@@ -79,8 +107,8 @@ in {
       # Internet only, as for moria: T3, the agents (running as drobson03) and
       # Nix builds may not open connections to the LAN, Proxmox or other
       # private ranges. System daemons (DNS, Tailscale, SSH) are unaffected.
-      # The unprivileged user cannot change this; a Proxmox firewall on the CT
-      # adds a layer the container itself cannot touch.
+      # The unprivileged user cannot change this, but root in the guest could;
+      # the Proxmox firewall on the NIC (see the top of this file) cannot be.
       networking.nftables.enable = true;
       networking.nftables.tables.t3-egress = {
         family = "inet";
