@@ -53,6 +53,8 @@ in {
 
           hardware.keyboard.qmk.enable = true;
 
+          services.scx-loader.config.default_mode = "Gaming";
+
           system.stateVersion = stateVersion;
 
           networking.hostName = hostname;
