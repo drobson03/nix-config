@@ -31,7 +31,6 @@
       nixvim
       openssh
       packages
-      scx
       zram
       zsh
 
