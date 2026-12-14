@@ -1,31 +1,17 @@
 {
-  admins,
   domain,
   guestAddress,
   guestAddress6,
   hostAddress,
   hostAddress6,
-  port,
   storeOverlayImage,
   tap,
 }: {
   config,
   inputs,
-  lib,
-  pkgs,
   ...
-}: let
-  user = "drobson03";
-  fullName = "Darcy Robson";
-  vcsEmail = "17976794+drobson03@users.noreply.github.com";
-  signingKey = "~/.ssh/id_ed25519.pub";
-  llmAgents = inputs.llm-agents.packages.${pkgs.stdenv.hostPlatform.system};
-in {
-  imports = with inputs.self.nixosModules; [
-    ghostty
-    home-manager
-    t3code-server
-  ];
+}: {
+  imports = [inputs.self.nixosModules.t3code-box];
 
   microvm = {
     hypervisor = "cloud-hypervisor";
@@ -107,110 +93,21 @@ in {
       IPv6AcceptRA = false;
     };
   };
-  networking.firewall.allowedTCPPorts = [port];
 
-  # Log in once with `sudo tailscale up`; state persists on the /var volume.
-  # Leave --accept-routes off: subnet routes would let the guest reach the LAN
-  # around valinor's internet-only filtering.
-  services.tailscale = {
-    enable = true;
-    openFirewall = true;
-  };
-
-  time.timeZone = "Australia/Brisbane";
-  i18n.defaultLocale = "en_AU.UTF-8";
-
-  services.openssh = {
-    enable = true;
-    settings.PasswordAuthentication = false;
-    # /etc is ephemeral; keep host keys on the persistent /var volume.
-    hostKeys = [
-      {
-        type = "ed25519";
-        path = "/var/lib/ssh/ssh_host_ed25519_key";
-      }
-    ];
-  };
-
-  users.mutableUsers = false;
-  users.users.root.openssh.authorizedKeys.keys = admins;
-  # SSH keys only: nix-config's user-drobson03 needs an agenix password the
-  # guest cannot decrypt.
-  users.users.${user} = {
-    isNormalUser = true;
-    description = fullName;
-    openssh.authorizedKeys.keys = admins;
-  };
-
-  home-manager.sharedModules = with inputs.self.homeModules; [
-    preset-server
-    pi
+  # /etc is ephemeral; keep host keys on the persistent /var volume.
+  services.openssh.hostKeys = [
     {
-      home.packages = [
-        # Interactive `agy`. T3 Code's ACP driver finds it through the
-        # `agy_acp_server.par` shim that nix-config's t3code-server module adds.
-        llmAgents.antigravity-cli
-        llmAgents.claude-code
-        llmAgents.codex
-      ];
-      home.stateVersion = "25.11";
+      type = "ed25519";
+      path = "/var/lib/ssh/ssh_host_ed25519_key";
     }
   ];
 
-  home-manager.users.${user} = {
-    # Commits need ~/.ssh/id_ed25519 generated inside the guest.
-    programs.git = {
-      settings.user.name = fullName;
-      settings.user.email = vcsEmail;
-      signing.key = signingKey;
-    };
-
-    programs.jujutsu.settings = {
-      user.name = fullName;
-      user.email = vcsEmail;
-      signing.key = signingKey;
-    };
-
-    # Share one pnpm virtual store across every checkout and worktree.
-    xdg.configFile."pnpm/config.yaml".text = ''
-      virtualStoreType: global
-    '';
-
-    # The server preset assumes zsh; use bash here so starship, atuin and
-    # direnv hook into it instead.
-    programs.bash.enable = true;
-    programs.zsh.enable = lib.mkForce false;
-    programs.tmux.shell = lib.mkForce "${pkgs.bashInteractive}/bin/bash";
-
-    # Drop the preset's cat/less -> bat aliases.
-    home.shellAliases = lib.mkForce {};
-  };
-
-  nix.settings = {
-    experimental-features = ["flakes" "nix-command"];
-    # Root is a tmpfs; build on the overlay volume instead of in RAM.
-    build-dir = "/nix/.rw-store/build";
-  };
+  # Root is a tmpfs; build on the overlay volume instead of in RAM.
+  nix.settings.build-dir = "/nix/.rw-store/build";
   systemd.tmpfiles.rules = [
     "d /nix/.rw-store/build 0755 root root -"
     "v /home/.snapshots 0750 root root -"
   ];
-  nix.gc = {
-    automatic = true;
-    dates = "weekly";
-  };
-
-  programs.git.enable = true;
-  environment.systemPackages = with pkgs; [
-    gh
-    jq
-  ];
-
-  services.t3code-server.user = user;
-  # The module keeps T3 Code's default bind addresses; listen on every guest
-  # address so the forwarded port works regardless of how T3 classifies 10.77.0.2.
-  # "::" is dual-stack, covering both forwards.
-  systemd.services.t3code-server.environment.T3CODE_HOST = "::";
 
   system.stateVersion = "25.11";
 }
