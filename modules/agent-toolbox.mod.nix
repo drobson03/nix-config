@@ -7,6 +7,10 @@
       pkgs.python3
       pkgs.dig
       pkgs.postgresql # psql, pg_isready (client use only, no service)
+      pkgs.psmisc # fuser
+      pkgs.file
+      pkgs.binutils # strings
+      pkgs.xxd
     ];
   };
 
