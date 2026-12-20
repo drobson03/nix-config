@@ -12,7 +12,11 @@
   inputs,
   ...
 }: {
-  imports = [inputs.self.nixosModules.t3code-box];
+  imports = with inputs.self.nixosModules; [
+    t3code-box
+    # Compressed swap in RAM, as on the other hosts; there is no disk swap.
+    zram
+  ];
 
   microvm = {
     hypervisor = "cloud-hypervisor";
