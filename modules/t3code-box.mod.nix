@@ -20,6 +20,8 @@
       ghostty
       home-manager
       t3code-server
+      # Compressed swap in RAM, as on the other hosts; neither box has disk swap.
+      zram
     ];
 
     networking.firewall.allowedTCPPorts = [port];
