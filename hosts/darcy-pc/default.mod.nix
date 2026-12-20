@@ -16,6 +16,7 @@ in {
         nixvim
         preset-desktop
         t3code
+        tailscale
 
         user-drobson03
         user-root
