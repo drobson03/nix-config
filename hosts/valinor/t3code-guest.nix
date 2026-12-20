@@ -21,7 +21,7 @@
   microvm = {
     hypervisor = "cloud-hypervisor";
     vcpu = 4;
-    mem = 12 * 1024;
+    mem = 16 * 1024;
     vsock.cid = 3;
 
     shares = [
@@ -43,7 +43,7 @@
         size = 64 * 1024;
       }
       {
-        # Root is a ~6 GiB tmpfs, so /tmp gets a disk of its own. The host
+        # Root is a tmpfs of half the RAM, so /tmp gets a disk of its own. The host
         # recreates it every start, which also wipes it.
         image = tmpImage;
         mountPoint = "/tmp";
